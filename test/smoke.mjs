@@ -59,6 +59,9 @@ const billing = {
   trial: { on: true, state: 'trial', plan: 'trial', planName: 'Free trial', until: now + 3 * DAY, renu: { used: 6, allowance: 25, left: 19, extra: 0, dailyMax: 40, today: 2 } },
   active: { on: true, state: 'active', plan: 'base', planName: 'Renuvia', interval: 'month', until: now + 20 * DAY, cancelAtPeriodEnd: false, pastDue: false, yearlyOffer: true, refundable: true,
     topup: { messages: 100, price: 199 }, renu: { used: 120, allowance: 300, extra: 100, left: 180, window: 30, dailyMax: 40, today: 4 } },
+  // (a free account, the owner's: FREE_PLAN_USERS on the server)
+  free: { on: true, state: 'active', plan: 'plus', planName: 'Renuvia Plus', interval: null, until: null, cancelAtPeriodEnd: false, pastDue: false, free: true, yearlyOffer: false, refundable: false,
+    topup: null, renu: { used: 12, allowance: 400, extra: 0, left: 388, window: 30, dailyMax: 40, today: 1 } },
 };
 const health = { active: { day: 3, week: 7, month: 9 }, issues: [], push: { days: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ day: key(now - i * DAY), ok: 4, failed: 0, gone: 0 })), ok: 28, failed: 0, gone: 0, rate: 1, tracked: true },
   storage: { cap: 400000, largest: [{ username: 'smoke', chars: 12000, pct: 3 }], near: 0 }, startup: { day: 0, total: 0, list: [] }, devices: { total: 4, people: 3 } };
@@ -101,7 +104,7 @@ const mockFetch = `(() => {
     const url = String(u && u.url || u);
     if (!navigator.onLine && url.includes('api.renuvia.app')) return Promise.reject(new TypeError('Failed to fetch'));
     let path = ''; try { path = new URL(url, location.href).pathname; } catch {}
-    const body = path === '/billing/status' ? BILL[window.__plan || 'trial'] : path === '/me' ? (window.__plan === 'active' ? ME : null) : API[path];
+    const body = path === '/billing/status' ? BILL[window.__plan || 'trial'] : path === '/me' ? (window.__plan === 'active' || window.__plan === 'free' ? ME : null) : API[path];
     if (url.includes('api.renuvia.app') && body) return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     return real(u, o);
   };
@@ -290,6 +293,11 @@ const run = async () => {
   await ev("(() => { const b = [...document.querySelectorAll('.sheet-bar button')].filter((e) => e.textContent.includes('Close')).pop(); if (b) b.click(); })()"); await sleep(600);
   await step('Cancel and refund', () => click('.sheet button', 'Cancel and Get a Refund'), '.bill-refund-sum'); await closeSheets();
   await step('Renu: message count opens your plan', async () => { await ev(`location.hash = '#bot'`); await sleep(700); return click('.bot-note-btn'); }, '.bill-sub-sheet'); await closeSheets();
+  // A free account (the owner's): the plan and the meter, with nothing to pay, change or cancel
+  await ev('window.__plan = "free"'); await ev(`location.hash = '#profile'`); await sleep(700);
+  await step('Subscription (free account)', async () => { await click('.row', 'Subscription'); await sleep(1500);
+    return ev("(() => { const t = document.querySelector('.bill-sub-sheet')?.textContent || ''; return /Renuvia Plus/.test(t) && /Free on this account/.test(t) && /12 of 400 in the last 30 days/.test(t) && !/Update Card|Cancel Plan|Change Plan|Receipts|100 more/.test(t); })()"); }, '.bill-sub-sheet'); await closeSheets();
+  await ev('window.__plan = "active"');
   await ev(`location.hash = '#profile'`); await sleep(700);
   // Admin is for a laptop or computer only: a phone gets a note instead of the screen
   if (W < 1000) {

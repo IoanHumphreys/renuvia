@@ -49,7 +49,7 @@ export function meterText(b) {
   if (r.left === 0 && r.freesAt) return `All ${r.allowance} used · more from ${day(r.freesAt)}`;
   // (first 14 days: half the allowance, the full one opens after)
   if (r.fullFrom) return `${r.used} of ${r.allowance} · ${r.fullAllowance + (r.extra || 0)} from ${day(r.fullFrom)}`;
-  return `${r.used} of ${r.allowance} ${b.interval === 'year' ? 'in the last 30 days' : 'this month'}${r.extra ? ` (${r.extra} from top-ups)` : ''}`;
+  return `${r.used} of ${r.allowance} ${b.interval === 'year' || b.free ? 'in the last 30 days' : 'this month'}${r.extra ? ` (${r.extra} from top-ups)` : ''}`;
 }
 export function Meter({ b }) {
   if (!b?.renu?.allowance) return null;
@@ -237,7 +237,7 @@ export function SubscriptionRow() {
   const b = useBilling();
   if (!billingOn()) return null;
   const detail = !b ? '' : b.state === 'trial' ? `Trial · ${daysLeft(b.until)} ${daysLeft(b.until) === 1 ? 'day' : 'days'} left`
-    : b.state === 'active' ? `${b.planName}${b.pastDue ? ' · card problem' : ''}` : 'Ended';
+    : b.state === 'active' ? `${b.planName}${b.free ? ' · free' : b.pastDue ? ' · card problem' : ''}` : 'Ended';
   return html`<${Row} icon=${Icon.star()} tint="#5AC8FA" title="Subscription" detail=${detail} chevron onClick=${openSubscription} />`;
 }
 export function openSubscription() { haptic(); openSheet((close) => html`<${Subscription} close=${close} />`, { tall: true }); }
@@ -248,6 +248,8 @@ function Subscription({ close }) {
   if (!b) return html`${bar}<div class="sheet-body"><${RenuHero} title="Subscription" compact size=${56} /><p class="muted center">Loading…</p></div>`;
   const title = b.state === 'trial' ? 'Free trial' : b.state === 'active' ? b.planName : 'No plan';
   const sub = b.state === 'trial' ? `${daysWord(daysLeft(b.until))} left · ends ${day(b.until)}`
+    // (a free account, the owner's: the plan with nothing to pay, renew or manage)
+    : b.free ? 'Free on this account. Nothing to pay.'
     : b.state === 'active' ? `${b.interval === 'year' ? 'Yearly' : 'Monthly'} · ${b.cancelAtPeriodEnd ? 'ends' : 'renews'} ${b.until ? day(b.until) : '–'}`
       : 'Your trial has ended. Choose a plan to pick up where you left off.';
   return html`
@@ -260,12 +262,12 @@ function Subscription({ close }) {
         <button class="link sm" onClick=${keepPlan}>Keep Current Plan</button></div>`}
       ${b.yearlyOffer && html`<${YearlyOffer} b=${b} />`}
       ${b.renu?.allowance > 0 && html`<div class="card glass pad bill-meter-card"><${Meter} b=${b} />
-        <p class="tiny muted">${b.state === 'trial' ? 'Your trial includes 25 messages with Renu.' : b.renu.fullFrom ? `Half your plan’s messages for the first 14 days, while you can still cancel for a refund. Your full ${b.renu.fullAllowance} opens on ${day(b.renu.fullFrom)}.` : `${b.interval === 'year' ? `Up to ${b.renu.allowance} in any 30 days on yearly` : 'A fresh allowance each time your plan renews'}. Up to ${b.renu.dailyMax || 40} a day; builds and letters count as one each.`}</p></div>`}
+        <p class="tiny muted">${b.state === 'trial' ? 'Your trial includes 25 messages with Renu.' : b.renu.fullFrom ? `Half your plan’s messages for the first 14 days, while you can still cancel for a refund. Your full ${b.renu.fullAllowance} opens on ${day(b.renu.fullFrom)}.` : `${b.free ? `Up to ${b.renu.allowance} in any 30 days` : b.interval === 'year' ? `Up to ${b.renu.allowance} in any 30 days on yearly` : 'A fresh allowance each time your plan renews'}. Up to ${b.renu.dailyMax || 40} a day; builds and letters count as one each.`}</p></div>`}
       ${b.topup && html`<button class="card glass bill-topup tap" onClick=${buyTopup}>
         <span class="bill-topup-ic">${lineIcon('sparkles')}</span>
         <span class="row-main"><span class="row-title">100 more Renu messages</span><span class="row-sub">On top of your plan, for 30 days. Paid once, nothing renews.</span></span>
         <b class="bill-topup-p">${TOPUP_PRICE}</b></button>`}
-      ${b.state === 'active'
+      ${b.free ? null : b.state === 'active'
         ? html`${b.cancelAtPeriodEnd && html`<div class="card pad bill-ending"><p>Your plan ends on <b>${b.until ? day(b.until) : 'the end of this period'}</b> and won’t renew.</p>
               <button class="btn bill-cta block" onClick=${resumePlan}>Resume Plan</button></div>`}
             <${Group}>

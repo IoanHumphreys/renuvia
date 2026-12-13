@@ -63,7 +63,7 @@ function Messages({ b }) {
     : b.state !== 'active' ? 'Choose a plan to talk to Renu again.'
       : r.left === 0 && r.freesAt ? `More from ${shortDay(r.freesAt)}.`
         : r.fullFrom ? `Your full ${r.fullAllowance} open on ${shortDay(r.fullFrom)}, after the first 14 days.`
-          : b.interval === 'year' ? 'Up to your allowance in any 30 days.' : b.until ? `Resets on ${shortDay(b.until)}, when your plan renews.` : '';
+          : b.interval === 'year' || b.free ? 'Up to your allowance in any 30 days.' : b.until ? `Resets on ${shortDay(b.until)}, when your plan renews.` : '';
   return html`<section id="ac-messages" class="card web-card" aria-labelledby="h-messages">
     <div class="web-card-h"><${BotAvatar} size=${40} alive /><h2 id="h-messages">Messages with Renu</h2></div>
     <p class="web-big">${r.used} <span>of ${r.allowance} used</span></p>
@@ -82,6 +82,15 @@ function Plan({ b }) {
       <p class="web-muted">${b.state === 'trial' ? `${daysLeft(b.until)} ${daysLeft(b.until) === 1 ? 'day' : 'days'} left, until ${longDay(b.until)}. No card needed until you choose a plan.`
         : 'Your trial has ended. Everything you tracked is safe and waiting for you.'}</p>
       <div class="web-btns"><button type="button" class="btn btn-primary web-btn" onClick=${() => openPricing()}>Choose a Plan</button></div>
+    </section>`;
+  }
+  // A free account (the owner's): the plan, with nothing to pay, renew or change
+  if (b.free) {
+    return html`<section id="ac-plan" class="card web-card" aria-labelledby="h-plan">
+      <h2 id="h-plan">Your plan</h2>
+      <div class="web-plan-line"><p class="web-big">${b.planName}</p><p class="web-big">Free</p></div>
+      <dl class="web-dl"><dt>Each 30 days</dt><dd>${b.renu?.allowance} messages with Renu</dd></dl>
+      <p class="web-muted">Free on this account. Nothing to pay.</p>
     </section>`;
   }
   const yearly = b.interval === 'year';
@@ -143,7 +152,11 @@ function Account() {
 function Help({ b, onClose }) {
   const r = b.renu || {};
   const active = b.state === 'active';
-  const QS = [
+  // (a free account: nothing renews, so nothing to cancel or refund)
+  const QS = b.free ? [
+    ['How many messages have I got left?', `You’ve ${r.left} of ${r.allowance} left, counted over the last 30 days.`],
+    ['When do I renew?', `Your ${b.planName} plan is free on this account, so there’s nothing to renew or pay.`],
+  ] : [
     ['How many messages have I got left?', b.state === 'ended' ? 'Your trial has ended, so there are none right now. Choose a plan to talk to Renu again.'
       : `You’ve ${r.left} of ${r.allowance} left.${active && b.interval === 'month' && b.until ? ` They reset on ${shortDay(b.until)}.` : ''}${b.topup ? ` Need more now? 100 extra are ${TOPUP_PRICE}.` : ''}`],
     [active ? 'When do I renew?' : 'When does my trial end?', active ? (b.cancelAtPeriodEnd ? `Your plan ends on ${longDay(b.until)} and won’t renew.` : `Your ${b.planName} plan renews on ${longDay(b.until)} for ${PRICES[b.plan]?.[b.interval]}.`)
