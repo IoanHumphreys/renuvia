@@ -1,9 +1,9 @@
 // Screens for workouts you've done: this week, all workouts, and one workout's sets.
 import { useState, useEffect } from '../../vendor/preact-htm.js';
 import * as S from '../store.js';
-import { html, haptic, Icon, openSheet, SheetBar, Group, toast } from '../ui.js';
+import { html, haptic, Icon, openSheet, SheetBar, Group, Field, toast } from '../ui.js';
 import { confirmSheet } from '../shared.js';
-import { exById, history, workoutStats, setText } from './data.js';
+import { exById, history, workoutStats, setText, lengthMins, setWorkoutMins } from './data.js';
 import { WeekStrip, StatRow, WorkoutRow, weekData, volText, plural, upcoming } from './parts.js';
 import { missed } from './plan.js';
 import { startWorkout } from './logger.js';
@@ -102,6 +102,33 @@ function Workout({ id, close }) {
       })}
       <button class="btn btn-primary block" disabled=${!!s.fitness.active} onClick=${() => { close(); setTimeout(() => startWorkout(asRoutine), 350); }}>${Icon.refresh()} Do This Workout Again</button>
       ${!w.rid && html`<button class="btn btn-tinted block" onClick=${save}>Save as a Routine</button>`}
+      <button class="btn btn-tinted block" onClick=${() => openWorkoutTime(id)}>${Icon.clock()} Edit Time</button>
       <button class="btn btn-plain danger block" onClick=${del}>Delete Workout</button>
+    </div>`;
+}
+
+/* ---------- how long a workout took (for when Finish was pressed late) ---------- */
+export function openWorkoutTime(id) { openSheet((close) => html`<${WorkoutTime} id=${id} close=${close} />`); }
+function WorkoutTime({ id, close }) {
+  const s = useApp();
+  const w = s.fitness.workouts.find((x) => x.id === id);
+  const was = w ? workoutStats(w, s).mins : 0;
+  const [f, setF] = useState({ h: was >= 60 ? String(Math.floor(was / 60)) : '', m: String(was % 60) });
+  if (!w) return null;
+  const mins = lengthMins(f.h, f.m);
+  const save = () => {
+    if (mins == null) return;
+    S.update((d) => { setWorkoutMins(d.fitness.workouts.find((x) => x.id === id), mins); });
+    haptic(12); toast('Time updated'); close();
+  };
+  const num = (k, label, max) => html`<${Field} label=${label}><input type="number" inputmode="numeric" min="0" max=${max} step="1" placeholder="0" aria-label=${label} enterkeyhint="done"
+    value=${f[k]} onInput=${(e) => setF({ ...f, [k]: e.target.value })} onKeyDown=${(e) => { if (e.key === 'Enter') save(); }} /><//>`;
+  return html`
+    <${SheetBar} title="Workout time" left=${html`<button class="link" onClick=${close}>Cancel</button>`} right=${html`<button class="link b" disabled=${mins == null} onClick=${save}>Save</button>`} />
+    <div class="sheet-body">
+      <${Group} footer=${mins == null ? 'Enter at least 1 minute, and no more than 24 hours.' : 'How long the workout really took, for when Finish was pressed late. You can leave hours empty and type minutes alone.'}>
+        ${num('h', 'Hours', 24)}
+        ${num('m', 'Minutes', 1440)}
+      <//>
     </div>`;
 }

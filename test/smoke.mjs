@@ -194,6 +194,21 @@ const run = async () => {
   await ev(`location.hash = '#fitness'`); await sleep(600);
   await step('Fitness Progress', () => click('button', 'Progress'), '.fpg'); await closeSheets();
   await step('Exercises', () => click('button', 'Exercises'), '.fx-ex-ic'); await closeSheets();
+  // A workout's time can be corrected (Finish pressed late): 45 min → 1 h 04 min; the sheet and the History row follow
+  await step('Workout: Edit Time', async () => {
+    await click('.fx-tile', 'History'); await sleep(700);
+    await click('.sheet .row.tap'); await sleep(700);
+    await click('.sheet button', 'Edit Time'); await sleep(700);
+    const type = (label, v) => ev(`(() => { const i = document.querySelector('input[aria-label="${label}"]'); if (!i) return false; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '${v}'); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    if (!(await ev("document.querySelector('input[aria-label=\"Minutes\"]')?.value === '45'"))) return false;
+    // Under a minute can't be saved
+    await type('Hours', ''); await type('Minutes', '0'); await sleep(300);
+    if (!(await ev("[...document.querySelectorAll('.sheet-bar button')].find((b) => b.textContent === 'Save')?.disabled === true"))) return false;
+    await type('Hours', '1'); await type('Minutes', '04'); await sleep(300);
+    await click('.sheet-bar button', 'Save'); await sleep(900);
+    return ev("/ · 64 min · /.test([...document.querySelectorAll('.sheet')].pop()?.textContent || '') && /64 min/.test(document.querySelector('.sheet .row.tap .row-sub')?.textContent || '')");
+  }, '.fx-wex');
+  await closeSheets();
   await step('Routines', () => click('.fx-tile', 'Routines'), '.rt-cover');
   await step('Routines: each has its body diagram', async () => ev("document.querySelectorAll('.fx-routine .muscle-map').length === 2 && !!document.querySelector('.rt-next .muscle-map')"));
   await step('Routine page', () => click('.fx-routine-main'), '.rt-body .muscle-map'); await closeSheets();

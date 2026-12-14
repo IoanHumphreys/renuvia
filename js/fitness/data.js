@@ -267,6 +267,23 @@ export function workoutStats(w, s) {
   }
   return { sets, volume, mins: w.end ? Math.max(1, Math.round((w.end - w.start) / 60000)) : 0 };
 }
+// A workout's length as typed (hours and minutes, either may be blank): whole minutes, or null when it isn't
+// a real length (not a number, under a minute, over a day)
+export const MAX_WORKOUT_MINS = 1440;
+export function lengthMins(h, m) {
+  const num = (v) => (v === '' || v == null ? 0 : Number(v));
+  const hh = num(h), mm = num(m);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || hh < 0 || mm < 0) return null;
+  const mins = Math.round(hh * 60 + mm);
+  return mins >= 1 && mins <= MAX_WORKOUT_MINS ? mins : null;
+}
+// Correct how long a finished workout took (say Finish was pressed late). The length isn't stored: it's the gap
+// between start and end, so the end moves and the start (the day it counts for) stays. False if it can't be set.
+export function setWorkoutMins(w, mins) {
+  if (!w || !w.end || !Number.isInteger(mins) || mins < 1 || mins > MAX_WORKOUT_MINS) return false;
+  w.end = w.start + mins * 60000;
+  return true;
+}
 // Finished workouts, newest first
 export const history = (s) => [...(s.fitness?.workouts || [])].sort((a, b) => b.start - a.start);
 // The sets from the last finished workout that had this exercise (for the "previous" column)
